@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Praca">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="ikona.png">
+<link rel="icon" href="ikona.png">
+<title>Praca</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#15171a; --muted:#6b7079; --line:#e6e8ec; --soft:#eef0f3;
+  --work:#1f9d63; --work-soft:#e3f5ec; --brk:#d98a00; --brk-soft:#fdf1dc; --idle:#2d6cdf; --idle-soft:#e6eefc;
+  --neg:#d23c3c; --neg-soft:#fbe7e7; --off:#6a56c9; --off-soft:#ece8fb;
+  --r:18px; --sh:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#111214; --card:#1b1d21; --ink:#f1f2f4; --muted:#9097a1; --line:#2b2e34; --soft:#24272c;
+  --work:#35c486; --work-soft:#173a2a; --brk:#f0a63a; --brk-soft:#3d2d12; --idle:#6a9bff; --idle-soft:#1c2a47;
+  --neg:#ff6b6b; --neg-soft:#3d1d1d; --off:#a493ff; --off-soft:#2a2547; --sh:none;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:480px;margin:0 auto;padding:12px 16px 24px}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.tnum{font-variant-numeric:tabular-nums}
+
+header.top{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 2px 14px}
+header.top h1{font-size:26px;margin:0;letter-spacing:-.3px}
+.sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--work)}
+.dot.wait{background:var(--brk)} .dot.err{background:var(--neg)}
+
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+
+/* status */
+.status{padding:22px 18px 18px;text-align:center;position:relative;overflow:hidden}
+.status .lbl{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;padding:5px 12px;border-radius:99px;background:var(--soft)}
+.status.working .lbl{background:var(--work-soft);color:var(--work)}
+.status.break .lbl{background:var(--brk-soft);color:var(--brk)}
+.status.idle .lbl{background:var(--idle-soft);color:var(--idle)}
+.pulse{width:8px;height:8px;border-radius:50%;background:currentColor}
+.working .pulse,.break .pulse{animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+.big{font-size:60px;font-weight:700;letter-spacing:-2px;margin:10px 0 2px;line-height:1}
+.sub{color:var(--muted);font-size:14px;min-height:19px}
+.bar{height:8px;border-radius:8px;background:var(--soft);margin:16px 0 4px;overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:var(--work);transition:width .4s}
+.bar i.over{background:linear-gradient(90deg,var(--work),#11865a)}
+.barlbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+
+.actions{display:grid;gap:10px;margin:16px 0 4px}
+.actions.two{grid-template-columns:1fr 1fr}
+.btn{border-radius:16px;padding:17px 12px;font-weight:650;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn.go{background:var(--work);color:#fff}
+.btn.brk{background:var(--brk-soft);color:var(--brk)}
+.btn.stop{background:var(--ink);color:var(--bg)}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.wide{grid-column:1/-1}
+.btn.sm{padding:11px 12px;font-size:15px;border-radius:12px}
+.hint{font-size:12.5px;color:var(--muted);text-align:center;margin-top:8px}
+
+/* saldo */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi{background:var(--card);border-radius:var(--r);padding:14px 16px;box-shadow:var(--sh)}
+.kpi .k{font-size:12.5px;color:var(--muted);font-weight:500}
+.kpi .v{font-size:26px;font-weight:700;letter-spacing:-.5px;margin-top:2px}
+.kpi .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pos{color:var(--work)} .neg{color:var(--neg)}
+
+.forecast{display:flex;flex-direction:column;gap:8px}
+.frow{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.frow b{font-size:17px}
+
+/* week bars */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:118px;margin-top:6px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;cursor:pointer}
+.wcol{width:100%;max-width:30px;flex:1;position:relative;display:flex;align-items:flex-end}
+.wcol .norm{position:absolute;left:-3px;right:-3px;border-top:1.5px dashed var(--muted);opacity:.5}
+.wcol .fill{width:100%;border-radius:6px 6px 3px 3px;background:var(--work)}
+.wcol .fill.under{background:#e3a3a3}
+.wcol .fill.live{background:repeating-linear-gradient(45deg,var(--work),var(--work) 4px,#4fc794 4px,#4fc794 8px)}
+.wcol .fill.off{background:var(--off-soft);border:1px dashed var(--off)}
+.wd .n{font-size:11.5px;color:var(--muted)}
+.wd .h{font-size:11px;font-weight:600}
+.wd.today .n{color:var(--ink);font-weight:700}
+
+/* prompt */
+.ask{border:1.5px solid var(--brk);background:var(--brk-soft)}
+.ask .q{font-weight:600;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 13px;border-radius:99px;background:var(--card);font-size:14.5px;font-weight:550;border:1px solid var(--line)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+.list .item{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);gap:10px}
+.list .item:last-child{border-bottom:0}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--off-soft);color:var(--off);white-space:nowrap}
+.tag.L4{background:var(--neg-soft);color:var(--neg)} .tag.Odbiór{background:var(--idle-soft);color:var(--idle)}
+
+/* calendar */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+.calhead h2{margin:0;font-size:20px;text-transform:capitalize}
+.nav{width:38px;height:38px;border-radius:50%;background:var(--card);box-shadow:var(--sh);font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal .hd{font-size:11.5px;color:var(--muted);text-align:center;padding-bottom:2px}
+.cell{aspect-ratio:1/1.12;border-radius:11px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:600;position:relative;box-shadow:var(--sh)}
+.cell .t{font-size:10.5px;font-weight:600;margin-top:2px}
+.cell.we{background:transparent;box-shadow:none;color:var(--muted)}
+.cell.hol{background:transparent;box-shadow:none;color:var(--off)}
+.cell.p{background:var(--work-soft)} .cell.p .t{color:var(--work)}
+.cell.m{background:var(--neg-soft)} .cell.m .t{color:var(--neg)}
+.cell.off{background:var(--off-soft);color:var(--off)}
+.cell.miss{border:1.5px dashed var(--brk);background:var(--card)}
+.cell.fut{opacity:.55}
+.cell.today{outline:2px solid var(--ink);outline-offset:1px}
+.cell.empty{visibility:hidden}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:12px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{visibility:hidden;position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:22px 22px 0 0;max-height:92vh;overflow:auto;transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility .25s;padding:8px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet.on{transform:none;visibility:visible}
+.sheet .grab{width:40px;height:5px;border-radius:5px;background:var(--line);margin:4px auto 10px}
+.sheet h2{margin:0 0 2px;font-size:21px}
+.inner{max-width:480px;margin:0 auto}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px;margin:10px 0 14px}
+.seg button{flex:1;padding:8px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+.sess{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:14px;padding:13px 14px;margin-bottom:8px;box-shadow:var(--sh)}
+.sess .a{font-weight:650;font-size:16.5px}
+.sess .b{font-size:13px;color:var(--muted)}
+.form{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--sh)}
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.fg label{font-size:13px;color:var(--muted);font-weight:550}
+.fg input,.fg select,.fg textarea{padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);font-size:16px;width:100%;min-height:46px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sumrow{display:flex;justify-content:space-around;text-align:center;margin:12px 0 4px}
+.sumrow div{font-size:12.5px;color:var(--muted)} .sumrow b{display:block;font-size:19px;color:var(--ink)}
+.danger{color:var(--neg);font-weight:600;padding:12px;width:100%}
+
+/* tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--muted);padding:4px}
+nav.tabs button svg{width:25px;height:25px}
+nav.tabs button.on{color:var(--idle)}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#25272b;color:#fff;border-radius:16px;padding:12px 8px 12px 16px;display:flex;align-items:center;gap:6px;z-index:50;opacity:0;pointer-events:none;transition:.25s;width:calc(100% - 32px);max-width:440px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .msg{flex:1}
+.toast button{color:#8fb6ff;font-weight:650;padding:6px 10px;font-size:15px}
+
+.demo{background:var(--idle-soft);color:var(--idle);font-size:13px;font-weight:600;text-align:center;padding:8px;border-radius:12px;margin-bottom:10px;display:flex;justify-content:center;gap:10px;align-items:center}
+.demo button{text-decoration:underline;color:inherit;font-weight:600}
+.install{background:var(--idle-soft);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.connect{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
+.connect img{width:84px;height:84px;border-radius:20px;margin:0 auto 18px;display:block;box-shadow:var(--sh)}
+.connect h1{text-align:center;font-size:24px;margin:0 0 8px}
+.connect p{text-align:center;color:var(--muted);margin:0 0 20px}
+</style>
+</head>
+<body>
+
+<!-- ============ EKRAN POŁĄCZENIA ============ -->
+<div id="connect" class="wrap connect hidden">
+  <img src="ikona.png" alt="">
+  <h1>Czas pracy</h1>
+  <p>Ten telefon nie jest jeszcze połączony z arkuszem. Wklej link z arkusza (menu <b>Czas pracy → Link dla telefonu</b>).</p>
+  <div class="form">
+    <div class="fg"><label>Link</label><textarea id="linkIn" rows="3" placeholder="https://…#k=…"></textarea></div>
+    <button class="btn go" style="width:100%" onclick="polaczZPola()">Połącz</button>
+  </div>
+  <button class="btn ghost sm" style="width:100%" onclick="startDemo()">Zobacz na przykładowych danych</button>
+</div>
+
+<!-- ============ APLIKACJA ============ -->
+<div id="app" class="hidden">
+  <div class="wrap">
+    <div id="demoBar" class="demo hidden">Podgląd na przykładowych danych <button onclick="wyjdzDemo()">Wyjdź</button></div>
+    <div id="installTip" class="install hidden">Aby mieć ikonę jak aplikację: <b>Udostępnij</b> <span aria-hidden="true">⬆︎</span> → <b>Do ekranu początkowego</b>.</div>
+
+    <!-- DZIŚ -->
+    <section id="v-dzis">
+      <header class="top"><h1 id="hello">Dziś</h1><div class="sync" id="syncLbl"><span class="dot"></span><span>—</span></div></header>
+
+      <div id="askBox"></div>
+
+      <div class="card status idle" id="statusCard">
+        <span class="lbl"><span class="pulse"></span><span id="stLbl">Nie w pracy</span></span>
+        <div class="big tnum" id="stBig">0:00</div>
+        <div class="sub" id="stSub"></div>
+        <div class="bar"><i id="barFill" style="width:0"></i></div>
+        <div class="barlbl"><span id="barL">dziś 0:00</span><span id="barR">norma 8:00</span></div>
+        <div class="actions" id="actions"></div>
+        <div class="hint" id="actHint"></div>
+      </div>
+
+      <div class="card forecast" id="fcCard"></div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="k">Nadgodziny do odebrania</div><div class="v tnum" id="kSaldo">—</div><div class="s" id="kSaldoS">do wczoraj</div></div>
+        <div class="kpi"><div class="k">Ten tydzień</div><div class="v tnum" id="kWeek">—</div><div class="s" id="kWeekS"></div></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3>Tydzień</h3>
+        <div class="week" id="weekBars"></div>
+      </div>
+
+      <div class="card list" id="upCard"><h3>Nadchodzące wolne</h3><div id="upList"></div></div>
+    </section>
+
+    <!-- KALENDARZ -->
+    <section id="v-kal" class="hidden">
+      <div class="calhead">
+        <button class="nav" onclick="zmienMiesiac(-1)" aria-label="Poprzedni miesiąc">‹</button>
+        <h2 id="calTitle"></h2>
+        <button class="nav" onclick="zmienMiesiac(1)" aria-label="Następny miesiąc">›</button>
+      </div>
+      <div class="card"><div class="sumrow" id="calSum"></div></div>
+      <div class="cal" id="cal"></div>
+      <div class="legend">
+        <span style="--c:var(--work-soft)">nadgodziny</span>
+        <span style="--c:var(--neg-soft)">mniej niż norma</span>
+        <span style="--c:var(--off-soft)">wolne</span>
+        <span style="--c:var(--brk)">brak wpisu</span>
+      </div>
+      <p class="small muted" style="text-align:center;margin-top:14px">Dotknij dnia, żeby poprawić godziny albo oznaczyć wolne.</p>
+    </section>
+
+    <!-- WIĘCEJ -->
+    <section id="v-wiecej" class="hidden">
+      <header class="top"><h1>Więcej</h1></header>
+
+      <div class="card">
+        <h3>Zaplanuj wolne</h3>
+        <div class="row2">
+          <div class="fg"><label>Od</label><input type="date" id="plOd"></div>
+          <div class="fg"><label>Do</label><input type="date" id="plDo"></div>
+        </div>
+        <div class="seg" id="plTyp"></div>
+        <button class="btn go sm" style="width:100%" onclick="zapiszPlan()">Zapisz</button>
+        <p class="small muted" style="margin:10px 0 0">Weekendy i święta są pomijane. <b>Odbiór</b> zdejmuje 8 h z nadgodzin, <b>urlop</b> i <b>L4</b> nie zmieniają salda.</p>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="k">Urlop w <span id="rok"></span></div><div class="v tnum" id="kUrlop">—</div><div class="s" id="kUrlopS"></div></div>
+        <div class="kpi"><div class="k">Ten miesiąc</div><div class="v tnum" id="kMonth">—</div><div class="s" id="kMonthS"></div></div>
+      </div>
+
+      <div class="card list" style="margin-top:12px">
+        <h3>Synchronizacja</h3>
+        <div class="item"><span>Stan</span><span id="syncState" class="muted"></span></div>
+        <div class="item"><span>Ostatnio</span><span id="syncLast" class="muted"></span></div>
+        <div class="item"><button class="btn ghost sm" style="width:100%" onclick="sync(true)">Wyślij i odśwież teraz</button></div>
+      </div>
+
+      <div class="card list">
+        <h3>Jak liczę czas</h3>
+        <p class="small" style="margin:0">Czas pracy to odcinki od wyjścia z auta pod domem (albo z hotelu) do powrotu. Czekanie między zabiegami to praca, przerwę klikasz tylko na prywatne sprawy. Nocleg się nie liczy. Odcinek należy do dnia, w którym się zaczął. Norma: 8 h w dzień roboczy, 0 w weekend i święto. Dzień roboczy bez wpisu liczy się jak odbiór, dopóki go nie opiszesz.</p>
+      </div>
+
+      <button class="danger" onclick="odlacz()" id="odlaczBtn">Odłącz ten telefon</button>
+      <p class="small muted" style="text-align:center">Wersja <span id="ver"></span></p>
+    </section>
+  </div>
+
+  <nav class="tabs">
+    <button data-v="dzis" class="on" onclick="pokaz('dzis')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Dziś</button>
+    <button data-v="kal" onclick="pokaz('kal')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Kalendarz</button>
+    <button data-v="wiecej" onclick="pokaz('wiecej')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>Więcej</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim" onclick="zamknijArkusz()"></div>
+<div class="sheet" id="sheet"><div class="inner"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"><span class="msg" id="toastMsg"></span><button id="toastB1"></button><button id="toastB2"></button></div>
+
+<script>
+'use strict';
+const WERSJA = '1.0';
+const LS = 'czasPracy_v1';
+const TYPY = ['Odbiór', 'Urlop', 'L4', 'Wolne'];
+const DNI = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
+const DNI_PELNE = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+const MIES = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+const MIES_M = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+
+/* ---------- stan ---------- */
+let S = wczytaj();
+function pusty() {
+  return { api: '', key: '', demo: false, sesje: {}, wolne: {}, konf: { imie: '', norma: 480, saldoOd: '2000-01-01', urlopDni: 26 },
+    saldoBazowe: 0, poczatekOkna: '2000-01-01', urlopUzyty: 0, kolejka: [], ostatnio: 0, blad: '' };
+}
+function wczytaj() {
+  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.sesje) return Object.assign(pusty(), s); } catch (e) {}
+  return pusty();
+}
+function zapisz() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- daty ---------- */
+const p2 = n => (n < 10 ? '0' : '') + n;
+const dStr = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const dtStr = d => dStr(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+const dzis = () => dStr(new Date());
+function parseD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return new Date(+m[1], +m[2] - 1, +m[3]); }
+function parseDT(s) { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+function plusDni(s, n) { const d = parseD(s); d.setDate(d.getDate() + n); return dStr(d); }
+const dt = s => parseD(s).getDay();
+function hm(min, znak) {
+  min = Math.round(min);
+  const z = min < 0 ? '−' : (znak && min > 0 ? '+' : '');
+  const a = Math.abs(min);
+  return z + Math.floor(a / 60) + ':' + p2(a % 60);
+}
+const godz = d => p2(d.getHours()) + ':' + p2(d.getMinutes());
+const ladnaData = s => { const d = parseD(s); return DNI[d.getDay()] + ' ' + d.getDate() + '.' + p2(d.getMonth() + 1); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- święta (jak w skrypcie) ---------- */
+const _sw = {};
+function swieta(rok) {
+  if (_sw[rok]) return _sw[rok];
+  const a = rok % 19, b = Math.floor(rok / 100), c = rok % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const w = rok + '-' + p2(Math.floor((h + l - 7 * m + 114) / 31)) + '-' + p2(((h + l - 7 * m + 114) % 31) + 1);
+  const s = {}, p = (md, n) => s[rok + '-' + md] = n;
+  p('01-01', 'Nowy Rok'); p('01-06', 'Trzech Króli'); s[w] = 'Wielkanoc'; s[plusDni(w, 1)] = 'Poniedziałek Wielkanocny';
+  p('05-01', 'Święto Pracy'); p('05-03', 'Święto Konstytucji 3 Maja'); s[plusDni(w, 49)] = 'Zielone Świątki'; s[plusDni(w, 60)] = 'Boże Ciało';
+  p('08-15', 'Wniebowzięcie NMP'); p('11-01', 'Wszystkich Świętych'); p('11-11', 'Święto Niepodległości');
+  if (rok >= 2025) p('12-24', 'Wigilia'); p('12-25', 'Boże Narodzenie'); p('12-26', 'Drugi dzień świąt');
+  return (_sw[rok] = s);
+}
+const swieto = d => swieta(+d.slice(0, 4))[d] || '';
+
+/* ---------- obliczenia ---------- */
+const norma = () => S.konf.norma || 480;
+function normaDnia(d) {
+  const t = (S.wolne[d] || {}).typ || '';
+  if (t === 'Odbiór') return norma();
+  if (t === 'Urlop' || t === 'L4' || t === 'Wolne') return 0;
+  const w = dt(d);
+  if (w === 0 || w === 6 || swieto(d)) return 0;
+  return norma();
+}
+function sesjeDnia(d) { return Object.values(S.sesje).filter(s => s.dzien === d).sort((a, b) => a.start < b.start ? -1 : 1); }
+function nettoSesji(s, teraz) {
+  const a = parseDT(s.start); if (!a) return 0;
+  const b = s.koniec ? parseDT(s.koniec) : teraz;
+  let n = (b - a) / 60000 - (Number(s.przerwy) || 0);
+  if (!s.koniec && s.przerwaOd) n -= (teraz - parseDT(s.przerwaOd)) / 60000;
+  return Math.max(0, n);
+}
+function pracaDnia(d, teraz) { return sesjeDnia(d).reduce((x, s) => x + nettoSesji(s, teraz || new Date()), 0); }
+function otwarta() { return Object.values(S.sesje).find(s => !s.koniec) || null; }
+function niezamkniety(d) { // dzień roboczy bez wpisu
+  return d >= S.konf.saldoOd && normaDnia(d) > 0 && !(S.wolne[d]) && !sesjeDnia(d).length;
+}
+function saldoDoWczoraj() {
+  let s = S.saldoBazowe || 0;
+  const t = dzis(), teraz = new Date();
+  const od = S.poczatekOkna > S.konf.saldoOd ? S.poczatekOkna : S.konf.saldoOd;
+  for (let d = od; d < t; d = plusDni(d, 1)) s += pracaDnia(d, teraz) - normaDnia(d);
+  return s;
+}
+function dniBezWpisu() {
+  const t = dzis(), out = [];
+  if (!S.ostatnio) return out; // dopiero po pierwszym pobraniu z arkusza
+  const od = [S.poczatekOkna, S.konf.saldoOd].sort().pop();
+  for (let d = od; d < t; d = plusDni(d, 1)) if (niezamkniety(d)) out.push(d);
+  return out;
+}
+function poczatekTygodnia(d) { const w = dt(d); return plusDni(d, -((w + 6) % 7)); }
+
+/* ---------- kolejka i synchronizacja ---------- */
+function op(o) {
+  o.opId = uid();
+  stosujLokalnie(o);
+  S.kolejka.push(o);
+  zapisz(); render(); planujSync();
+}
+function stosujLokalnie(o) {
+  if (o.typ === 'sesja') S.sesje[o.sesja.id] = Object.assign({}, o.sesja);
+  else if (o.typ === 'usunSesje') delete S.sesje[o.id];
+  else if (o.typ === 'dzien') { if (o.rodzaj) S.wolne[o.dzien] = { typ: o.rodzaj, notatka: o.notatka || '' }; else delete S.wolne[o.dzien]; }
+}
+let syncT = null, syncTrwa = false;
+function planujSync() { clearTimeout(syncT); syncT = setTimeout(sync, 400); }
+async function sync(reczny) {
+  if (S.demo) { S.ostatnio = Date.now(); S.kolejka = []; zapisz(); render(); if (reczny) toast('Tryb podglądu: nic nie jest wysyłane'); return; }
+  if (!S.api || syncTrwa) return;
+  syncTrwa = true; renderSync('wysyłam…');
+  const wysylane = S.kolejka.slice();
+  try {
+    const r = await fetch(S.api, { method: 'POST', body: JSON.stringify({ key: S.key, dzis: dzis(), ops: wysylane }) });
+    const j = await r.json();
+    if (!j.ok) { S.blad = j.blad === 'klucz' ? 'Nieprawidłowy klucz – otwórz ponownie link z arkusza' : ('Błąd arkusza: ' + j.blad); }
+    else {
+      const przyjete = new Set(j.przyjete || []);
+      S.kolejka = S.kolejka.filter(o => !przyjete.has(o.opId));
+      S.sesje = {}; (j.sesje || []).forEach(s => S.sesje[s.id] = s);
+      S.wolne = j.wolne || {};
+      S.konf = Object.assign(S.konf, j.konf || {});
+      S.saldoBazowe = j.saldoBazowe || 0; S.poczatekOkna = j.poczatekOkna || S.poczatekOkna;
+      S.urlopUzyty = j.urlopUzyty || 0;
+      S.kolejka.forEach(stosujLokalnie); // to, co przyszło w trakcie
+      S.ostatnio = Date.now(); S.blad = '';
+    }
+  } catch (e) {
+    S.blad = navigator.onLine === false ? 'offline' : 'polaczenie';
+  }
+  syncTrwa = false; zapisz(); render();
+  if (S.kolejka.length && !S.blad) planujSync();
+}
+function renderSync(tekst) {
+  const el = document.getElementById('syncLbl');
+  let cls = '', t;
+  if (tekst) { cls = 'wait'; t = tekst; }
+  else if (S.blad === 'offline') { cls = 'wait'; t = 'Brak internetu · wyśle się samo'; }
+  else if (S.blad === 'polaczenie') { cls = 'err'; t = 'Nie udało się połączyć z arkuszem'; }
+  else if (S.blad) { cls = 'err'; t = S.blad; }
+  else if (S.kolejka.length) { cls = 'wait'; t = 'Czeka na wysłanie (' + S.kolejka.length + ')'; }
+  else t = S.demo ? 'Podgląd' : 'Zapisane w arkuszu ✓';
+  el.innerHTML = '<span class="dot ' + cls + '"></span><span>' + esc(t) + '</span>';
+  document.getElementById('syncState').textContent = t;
+  document.getElementById('syncLast').textContent = S.ostatnio ? new Date(S.ostatnio).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+}
+
+/* ---------- akcje ---------- */
+let cofnij = null;
+function zapamietaj(id) { const s = S.sesje[id]; cofnij = s ? { typ: 'sesja', sesja: Object.assign({}, s) } : { typ: 'usunSesje', id }; }
+
+function akcjaStart() {
+  const teraz = new Date(), s = { id: uid(), dzien: dStr(teraz), start: dtStr(teraz), koniec: '', przerwy: 0, przerwaOd: '', notatka: '' };
+  zapamietaj(s.id); op({ typ: 'sesja', sesja: s });
+  toastAkcja('Start o ' + godz(teraz) + '. Miłej pracy!', s.id);
+}
+function akcjaPrzerwa() {
+  const s = otwarta(); if (!s) return;
+  const teraz = new Date(); zapamietaj(s.id);
+  op({ typ: 'sesja', sesja: Object.assign({}, s, { przerwaOd: dtStr(teraz) }) });
+  toastAkcja('Przerwa od ' + godz(teraz), s.id);
+}
+function zamknijPrzerwe(s, teraz) {
+  if (!s.przerwaOd) return s;
+  const dl = Math.max(0, Math.round((parseDT(dtStr(teraz)) - parseDT(s.przerwaOd)) / 60000));
+  return Object.assign({}, s, { przerwy: (Number(s.przerwy) || 0) + dl, przerwaOd: '' });
+}
+function akcjaWracam() {
+  const s = otwarta(); if (!s) return;
+  const teraz = new Date(); zapamietaj(s.id);
+  const n = zamknijPrzerwe(s, teraz);
+  op({ typ: 'sesja', sesja: n });
+  toastAkcja('Wracasz do pracy · przerwy łącznie ' + hm(n.przerwy), s.id);
+}
+function akcjaKoniec(gdzie) {
+  const s = otwarta(); if (!s) return;
+  const teraz = new Date(); zapamietaj(s.id);
+  const n = zamknijPrzerwe(s, teraz); n.koniec = dtStr(teraz);
+  if (gdzie === 'hotel' && !/nocleg/i.test(n.notatka)) n.notatka = (n.notatka ? n.notatka + ' · ' : '') + 'dalej nocleg';
+  op({ typ: 'sesja', sesja: n });
+  const d = n.dzien, praca = pracaDnia(d), roz = praca - normaDnia(d);
+  toastAkcja((gdzie === 'hotel' ? 'Dobranoc! ' : 'Fajrant! ') + 'Dziś ' + hm(praca) + ' (' + hm(roz, true) + ')', s.id);
+}
+function toastAkcja(msg, id) {
+  toast(msg, 'Cofnij', () => { if (cofnij) { op(cofnij); cofnij = null; toast('Cofnięte'); } }, 'Zmień', () => edytujSesje(id), 6000);
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!S.key && !S.demo) { pokazEkran('connect'); return; }
+  pokazEkran('app');
+  document.getElementById('demoBar').classList.toggle('hidden', !S.demo);
+  renderSync();
+  renderDzis();
+  if (widok === 'kal') renderKal();
+  if (widok === 'wiecej') renderWiecej();
+}
+function pokazEkran(id) {
+  document.getElementById('connect').classList.toggle('hidden', id !== 'connect');
+  document.getElementById('app').classList.toggle('hidden', id !== 'app');
+}
+
+function renderDzis() {
+  const teraz = new Date(), t = dzis(), s = otwarta();
+  const imie = S.konf.imie;
+  const h = teraz.getHours();
+  document.getElementById('hello').textContent = (h < 5 ? 'Dobranoc' : h < 12 ? 'Dzień dobry' : h < 18 ? 'Cześć' : 'Dobry wieczór') + (imie ? ', ' + imie : '');
+
+  const dzien = s ? s.dzien : t;
+  const praca = pracaDnia(dzien, teraz), nd = normaDnia(dzien);
+  const card = document.getElementById('statusCard');
+  const stan = !s ? 'idle' : s.przerwaOd ? 'break' : 'working';
+  card.className = 'card status ' + stan;
+  const lbl = document.getElementById('stLbl'), big = document.getElementById('stBig'), sub = document.getElementById('stSub');
+  const act = document.getElementById('actions'), hint = document.getElementById('actHint');
+
+  if (stan === 'idle') {
+    lbl.textContent = 'Nie w pracy';
+    big.textContent = hm(praca);
+    const typ = (S.wolne[t] || {}).typ;
+    sub.textContent = typ ? ('Dziś: ' + typ.toLowerCase()) : swieto(t) ? ('Dziś święto: ' + swieto(t)) : praca ? 'przepracowane dziś' : (nd ? 'Jeszcze nie zaczęto' : 'Dziś dzień wolny');
+    act.className = 'actions';
+    act.innerHTML = '<button class="btn go" onclick="akcjaStart()">▶︎ Zaczynam pracę</button>';
+    hint.textContent = 'Wyjście z auta pod domem albo start w hotelu';
+  } else if (stan === 'working') {
+    lbl.textContent = 'W pracy od ' + s.start.slice(11);
+    big.textContent = hm(praca);
+    sub.textContent = (Number(s.przerwy) ? 'przerwy ' + hm(s.przerwy) + ' · ' : '') + (s.dzien !== t ? 'odcinek z ' + ladnaData(s.dzien) : 'czas pracy dziś');
+    act.className = 'actions two';
+    act.innerHTML = '<button class="btn brk" onclick="akcjaPrzerwa()">☕ Przerwa</button>' +
+      '<button class="btn stop" onclick="akcjaKoniec(\'dom\')">■ Koniec</button>' +
+      '<button class="btn ghost sm wide" onclick="akcjaKoniec(\'hotel\')">🛏 Dojechałem do hotelu – koniec na dziś</button>';
+    hint.textContent = '';
+  } else {
+    const dl = (teraz - parseDT(s.przerwaOd)) / 60000;
+    lbl.textContent = 'Przerwa od ' + s.przerwaOd.slice(11);
+    big.textContent = hm(dl);
+    sub.textContent = 'dziś w pracy ' + hm(praca);
+    act.className = 'actions two';
+    act.innerHTML = '<button class="btn go" onclick="akcjaWracam()">▶︎ Wracam</button><button class="btn stop" onclick="akcjaKoniec(\'dom\')">■ Koniec</button>';
+    hint.textContent = 'Czekanie między zabiegami to praca – przerwa tylko na prywatne sprawy';
+  }
+  const pct = nd ? Math.min(100, praca / nd * 100) : (praca ? 100 : 0);
+  const fill = document.getElementById('barFill');
+  fill.style.width = pct + '%'; fill.className = praca > nd && nd ? 'over' : '';
+  document.getElementById('barL').textContent = 'dziś ' + hm(praca);
+  document.getElementById('barR').textContent = nd ? 'norma ' + hm(nd) : 'bez normy';
+
+  // saldo
+  const saldo = saldoDoWczoraj();
+  const kS = document.getElementById('kSaldo');
+  kS.textContent = hm(saldo, true); kS.className = 'v tnum ' + (saldo > 0 ? 'pos' : saldo < 0 ? 'neg' : '');
+  document.getElementById('kSaldoS').textContent = saldo >= norma() ? '≈ ' + (Math.floor(saldo / norma() * 2) / 2).toString().replace('.', ',') + ' dnia wolnego' : 'do wczoraj';
+
+  // prognoza
+  const fc = document.getElementById('fcCard');
+  const poDzis = saldo + praca - nd;
+  let html = '';
+  if (s && !s.przerwaOd && nd) {
+    const doNormy = nd - praca, doZera = nd - praca - saldo;
+    if (doNormy > 0) html += '<div class="frow"><span>8 h wybije o</span><b class="tnum">' + godz(new Date(teraz.getTime() + doNormy * 60000)) + '</b></div>';
+    else html += '<div class="frow"><span>Norma dnia</span><b class="pos">zrobiona ✓</b></div>';
+    if (saldo > 0 && doZera > 0) html += '<div class="frow"><span>Odbierając nadgodziny możesz skończyć o</span><b class="tnum">' + godz(new Date(teraz.getTime() + doZera * 60000)) + '</b></div>';
+    else if (saldo > 0 && doZera <= 0) html += '<div class="frow"><span>Nadgodzinami masz już pokryty dzień</span><b class="pos">✓</b></div>';
+    else if (saldo < 0) html += '<div class="frow"><span>Żeby wyjść na zero, pracuj do</span><b class="tnum">' + godz(new Date(teraz.getTime() + doZera * 60000)) + '</b></div>';
+    html += '<div class="frow muted small"><span>Saldo, gdybyś skończył teraz</span><span class="tnum ' + (poDzis >= 0 ? 'pos' : 'neg') + '">' + hm(poDzis, true) + '</span></div>';
+  } else if (praca || nd) {
+    html += '<div class="frow"><span>Saldo razem z dzisiaj</span><b class="tnum ' + (poDzis >= 0 ? 'pos' : 'neg') + '">' + hm(poDzis, true) + '</b></div>';
+    if (!s && nd && !praca && saldo >= nd) html += '<div class="frow muted small"><span>Masz nadgodziny na cały dzień – możesz dziś odebrać</span></div>';
+  }
+  fc.innerHTML = html; fc.classList.toggle('hidden', !html);
+
+  // tydzień
+  const pt = poczatekTygodnia(t);
+  let wSum = 0, wNorm = 0, max = norma() * 1.5, bars = '';
+  const dniT = [];
+  for (let i = 0; i < 7; i++) { const d = plusDni(pt, i); const p = pracaDnia(d, teraz); dniT.push([d, p]); max = Math.max(max, p); }
+  dniT.forEach(([d, p]) => {
+    const n = normaDnia(d), typ = (S.wolne[d] || {}).typ;
+    if (d <= t) { wSum += p; wNorm += n; }
+    const live = s && s.dzien === d;
+    const cls = typ && typ !== 'Odbiór' && !p ? 'off' : live ? 'live' : (d < t && p < n ? 'under' : '');
+    const hgt = typ && typ !== 'Odbiór' && !p ? 30 : (p / max * 100);
+    bars += '<div class="wd' + (d === t ? ' today' : '') + '" onclick="otworzDzien(\'' + d + '\')">' +
+      '<div class="h tnum">' + (p ? hm(p) : (typ ? typ.slice(0, 2) : '')) + '</div>' +
+      '<div class="wcol">' + (n ? '<div class="norm" style="bottom:' + (n / max * 100) + '%"></div>' : '') +
+      '<div class="fill ' + cls + '" style="height:' + Math.max(hgt, p ? 3 : 0) + '%"></div></div>' +
+      '<div class="n">' + DNI[dt(d)].replace('.', '') + '</div></div>';
+  });
+  document.getElementById('weekBars').innerHTML = bars;
+  const wk = document.getElementById('kWeek'), wr = wSum - wNorm;
+  wk.textContent = hm(wSum); wk.className = 'v tnum';
+  document.getElementById('kWeekS').innerHTML = 'norma ' + hm(wNorm) + ' · <span class="' + (wr >= 0 ? 'pos' : 'neg') + '">' + hm(wr, true) + '</span>';
+
+  // pytanie o dni bez wpisu
+  const brak = dniBezWpisu();
+  const ab = document.getElementById('askBox');
+  if (brak.length) {
+    const d = brak[brak.length - 1];
+    ab.innerHTML = '<div class="card ask"><div class="q">' + (brak.length > 1 ? 'Dni bez wpisu: ' + brak.length + '. Ostatni: ' : 'Brak wpisu: ') + ladnaData(d) + '. Co to był za dzień?</div><div class="chips">' +
+      '<button class="chip" onclick="ustawDzien(\'' + d + '\',\'Odbiór\')">Odbiór nadgodzin</button>' +
+      '<button class="chip" onclick="ustawDzien(\'' + d + '\',\'Urlop\')">Urlop</button>' +
+      '<button class="chip" onclick="ustawDzien(\'' + d + '\',\'L4\')">L4</button>' +
+      '<button class="chip" onclick="ustawDzien(\'' + d + '\',\'Wolne\')">Inne wolne</button>' +
+      '<button class="chip" onclick="otworzDzien(\'' + d + '\')">Pracowałem – wpiszę</button>' +
+      (brak.length > 1 ? '<button class="chip" onclick="wszystkieOdbior()">Wszystkie ' + brak.length + ' jako odbiór</button>' : '') +
+      '</div></div>';
+  } else ab.innerHTML = '';
+
+  // nadchodzące wolne
+  const up = zakresyWolnych(t, plusDni(t, 120));
+  document.getElementById('upCard').classList.toggle('hidden', !up.length);
+  document.getElementById('upList').innerHTML = up.slice(0, 5).map(r =>
+    '<div class="item" onclick="otworzDzien(\'' + r.od + '\')"><span>' + (r.od === r.do ? ladnaData(r.od) : ladnaData(r.od) + ' – ' + ladnaData(r.do)) +
+    ' <span class="muted small">(' + r.n + ' dn.)</span></span><span class="tag ' + r.typ + '">' + r.typ + '</span></div>').join('');
+}
+
+function zakresyWolnych(od, doD) {
+  const out = []; let cur = null;
+  for (let d = od; d <= doD; d = plusDni(d, 1)) {
+    const typ = (S.wolne[d] || {}).typ;
+    const przerywa = !typ && normaDnia(d) > 0; // dzień roboczy bez wolnego kończy zakres
+    if (typ && typ !== 'Praca') {
+      if (cur && cur.typ === typ) { cur.do = d; cur.n++; } else { cur = { od: d, do: d, typ, n: 1 }; out.push(cur); }
+    } else if (przerywa) cur = null;
+  }
+  return out;
+}
+
+function ustawDzien(d, rodzaj) {
+  op({ typ: 'dzien', dzien: d, rodzaj: rodzaj || '' });
+  toast(ladnaData(d) + ': ' + (rodzaj || 'dzień pracy'), 'Cofnij', () => op({ typ: 'dzien', dzien: d, rodzaj: '' }));
+}
+function wszystkieOdbior() {
+  const b = dniBezWpisu(); b.forEach(d => { const o = { typ: 'dzien', dzien: d, rodzaj: 'Odbiór', opId: uid() }; stosujLokalnie(o); S.kolejka.push(o); });
+  zapisz(); render(); planujSync();
+  toast(b.length + ' dni oznaczone jako odbiór');
+}
+
+/* ---------- kalendarz ---------- */
+let widok = 'dzis', kalM = null;
+function pokaz(v) {
+  widok = v;
+  ['dzis', 'kal', 'wiecej'].forEach(x => document.getElementById('v-' + x).classList.toggle('hidden', x !== v));
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  render(); window.scrollTo(0, 0);
+}
+function zmienMiesiac(n) { kalM.setMonth(kalM.getMonth() + n); renderKal(); }
+function renderKal() {
+  if (!kalM) { kalM = new Date(); kalM.setDate(1); }
+  const r = kalM.getFullYear(), m = kalM.getMonth(), t = dzis(), teraz = new Date();
+  document.getElementById('calTitle').textContent = MIES_M[m] + ' ' + r;
+  const first = new Date(r, m, 1), dni = new Date(r, m + 1, 0).getDate();
+  let html = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'].map(x => '<div class="hd">' + x + '</div>').join('');
+  for (let i = 0; i < (first.getDay() + 6) % 7; i++) html += '<div class="cell empty"></div>';
+  let sP = 0, sN = 0;
+  for (let i = 1; i <= dni; i++) {
+    const d = r + '-' + p2(m + 1) + '-' + p2(i), p = pracaDnia(d, teraz), n = normaDnia(d), typ = (S.wolne[d] || {}).typ, w = dt(d);
+    if (d <= t) { sP += p; sN += n; }
+    let cls = '', txt = '';
+    if (p) { cls = d < t ? (p - n >= 0 ? 'p' : 'm') : 'p'; txt = hm(p); }
+    else if (typ) { cls = typ === 'Odbiór' ? 'm' : 'off'; txt = typ === 'Odbiór' ? 'odb.' : typ === 'Urlop' ? 'url.' : typ === 'Wolne' ? 'woln.' : typ; }
+    else if (swieto(d)) { cls = 'hol'; txt = 'święto'; }
+    else if (w === 0 || w === 6) cls = 'we';
+    else if (d < t && niezamkniety(d)) { cls = 'miss'; txt = '?'; }
+    if (d > t && !typ) cls += ' fut';
+    if (d === t) cls += ' today';
+    html += '<button class="cell ' + cls + '" onclick="otworzDzien(\'' + d + '\')">' + i + '<span class="t tnum">' + txt + '</span></button>';
+  }
+  document.getElementById('cal').innerHTML = html;
+  const roz = sP - sN;
+  document.getElementById('calSum').innerHTML = '<div><b class="tnum">' + hm(sP) + '</b>przepracowano</div><div><b class="tnum">' + hm(sN) + '</b>norma</div>' +
+    '<div><b class="tnum ' + (roz >= 0 ? 'pos' : 'neg') + '">' + hm(roz, true) + '</b>saldo miesiąca</div>';
+}
+
+/* ---------- arkusz dnia ---------- */
+let dzienOtwarty = null;
+function otworzDzien(d) {
+  dzienOtwarty = d; renderDzien();
+  document.getElementById('scrim').classList.add('on'); document.getElementById('sheet').classList.add('on');
+}
+function zamknijArkusz() {
+  document.getElementById('scrim').classList.remove('on'); document.getElementById('sheet').classList.remove('on');
+  dzienOtwarty = null;
+}
+function renderDzien() {
+  const d = dzienOtwarty, dd = parseD(d), teraz = new Date();
+  const typ = (S.wolne[d] || {}).typ || '', sw = swieto(d), p = pracaDnia(d, teraz), n = normaDnia(d);
+  let h = '<h2>' + DNI_PELNE[dd.getDay()] + ', ' + dd.getDate() + ' ' + MIES[dd.getMonth()] + '</h2>';
+  h += '<div class="muted small">' + (sw ? 'Święto: ' + sw : (dd.getDay() % 6 === 0 ? 'Weekend' : 'Dzień roboczy')) + '</div>';
+  h += '<div class="seg">' + [['', 'Praca'], ['Odbiór', 'Odbiór'], ['Urlop', 'Urlop'], ['L4', 'L4'], ['Wolne', 'Wolne']]
+    .map(([v, l]) => '<button class="' + (typ === v || (!typ && v === '') ? 'on' : '') + '" onclick="ustawDzien(\'' + d + '\',\'' + v + '\');renderDzien()">' + l + '</button>').join('') + '</div>';
+  const lista = sesjeDnia(d);
+  lista.forEach(s => {
+    const k = s.koniec ? (s.koniec.slice(0, 10) !== d ? s.koniec.slice(11) + ' (+1)' : s.koniec.slice(11)) : 'trwa…';
+    h += '<button class="sess" style="width:100%;text-align:left" onclick="edytujSesje(\'' + s.id + '\')"><div><div class="a tnum">' + s.start.slice(11) + ' → ' + k + '</div>' +
+      '<div class="b">' + (Number(s.przerwy) ? 'przerwy ' + hm(s.przerwy) : 'bez przerw') + (s.notatka ? ' · ' + esc(s.notatka) : '') + '</div></div>' +
+      '<div class="a tnum">' + hm(nettoSesji(s, teraz)) + '</div></button>';
+  });
+  if (!lista.length) h += '<p class="muted small" style="text-align:center;margin:14px 0">Brak odcinków pracy.</p>';
+  h += '<button class="btn ghost sm" style="width:100%" onclick="edytujSesje(null)">+ Dodaj odcinek pracy</button>';
+  h += '<div class="sumrow"><div><b class="tnum">' + hm(p) + '</b>praca</div><div><b class="tnum">' + hm(n) + '</b>norma</div><div><b class="tnum ' + (p - n >= 0 ? 'pos' : 'neg') + '">' + hm(p - n, true) + '</b>saldo dnia</div></div>';
+  if (typ === 'Odbiór') h += '<p class="small muted" style="text-align:center">Odbiór: dzień liczy się z normą 8 h, więc zdejmuje nadgodziny.</p>';
+  document.getElementById('sheetBody').innerHTML = h;
+}
+
+function edytujSesje(id) {
+  const s = id ? S.sesje[id] : null;
+  const d = s ? s.dzien : (dzienOtwarty || dzis());
+  if (!dzienOtwarty) { dzienOtwarty = d; document.getElementById('scrim').classList.add('on'); document.getElementById('sheet').classList.add('on'); }
+  const st = s ? s.start.slice(11) : '07:00', kn = s && s.koniec ? s.koniec.slice(11) : (s ? '' : '15:00');
+  const pr = s ? Number(s.przerwy) || 0 : 0;
+  const nast = s && s.koniec && s.koniec.slice(0, 10) !== s.dzien;
+  let h = '<h2>' + (s ? 'Odcinek pracy' : 'Nowy odcinek') + '</h2><div class="muted small" style="margin-bottom:12px">' + ladnaData(d) + '</div><div class="form">' +
+    '<div class="row2"><div class="fg"><label>Start</label><input type="time" id="eS" value="' + st + '"></div>' +
+    '<div class="fg"><label>Koniec</label><input type="time" id="eK" value="' + kn + '"></div></div>' +
+    (s && !s.koniec ? '<p class="small muted" style="margin:-4px 0 12px">Odcinek trwa. Zostaw koniec pusty, żeby dalej liczył.</p>' : '') +
+    '<div class="row2"><div class="fg"><label>Przerwy: godz.</label><input type="number" inputmode="numeric" min="0" id="ePh" value="' + Math.floor(pr / 60) + '"></div>' +
+    '<div class="fg"><label>Przerwy: min</label><input type="number" inputmode="numeric" min="0" max="59" id="ePm" value="' + (pr % 60) + '"></div></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:12px"><input type="checkbox" id="eN"' + (nast ? ' checked' : '') + '> koniec następnego dnia (po północy)</label>' +
+    '<div class="fg"><label>Notatka (opcjonalnie)</label><input id="eNt" value="' + esc(s ? s.notatka : '') + '" placeholder="np. szpital w …"></div>' +
+    '<button class="btn go" style="width:100%" onclick="zapiszSesje(' + (s ? '\'' + s.id + '\'' : 'null') + ',\'' + d + '\')">Zapisz</button></div>' +
+    (s ? '<button class="danger" id="delB" onclick="usunSesje(\'' + s.id + '\')">Usuń ten odcinek</button>' : '') +
+    '<button class="btn ghost sm" style="width:100%" onclick="renderDzien()">Wróć</button>';
+  document.getElementById('sheetBody').innerHTML = h;
+}
+function zapiszSesje(id, d) {
+  const st = document.getElementById('eS').value, kn = document.getElementById('eK').value;
+  const ph = parseInt(document.getElementById('ePh').value || '0', 10), pm = parseInt(document.getElementById('ePm').value || '0', 10);
+  if (!st) return toast('Podaj godzinę startu');
+  if (isNaN(ph) || isNaN(pm) || ph < 0 || pm < 0) return toast('Sprawdź czas przerw');
+  const stary = id ? S.sesje[id] : null;
+  if (!kn && !(stary && !stary.koniec) && otwarta()) return toast('Inny odcinek już trwa – podaj godzinę końca');
+  let nast = document.getElementById('eN').checked;
+  if (kn && kn < st) nast = true;
+  const s = Object.assign({ id: id || uid(), dzien: d, przerwaOd: '' }, stary || {}, {
+    start: d + ' ' + st, koniec: kn ? (nast ? plusDni(d, 1) : d) + ' ' + kn : '', przerwy: ph * 60 + pm,
+    notatka: document.getElementById('eNt').value.trim()
+  });
+  if (s.koniec) s.przerwaOd = '';
+  if (s.koniec && nettoSesji(s, new Date()) <= 0) return toast('Koniec musi być po starcie (z przerwami)');
+  if (s.koniec && (parseDT(s.koniec) - parseDT(s.start)) / 60000 > 20 * 60) return toast('Odcinek dłuższy niż 20 h – sprawdź godziny');
+  zapamietaj(s.id); op({ typ: 'sesja', sesja: s });
+  toast('Zapisane', 'Cofnij', () => { if (cofnij) { op(cofnij); cofnij = null; } });
+  renderDzien();
+}
+let delKlik = 0;
+function usunSesje(id) {
+  if (Date.now() - delKlik > 2500) { delKlik = Date.now(); document.getElementById('delB').textContent = 'Dotknij jeszcze raz, żeby usunąć'; return; }
+  zapamietaj(id); op({ typ: 'usunSesje', id });
+  toast('Usunięto odcinek', 'Cofnij', () => { if (cofnij) { op(cofnij); cofnij = null; } });
+  renderDzien();
+}
+
+/* ---------- więcej ---------- */
+let planTyp = 'Urlop';
+function renderWiecej() {
+  const t = dzis();
+  if (!document.getElementById('plOd').value) { document.getElementById('plOd').value = t; document.getElementById('plDo').value = t; }
+  document.getElementById('plTyp').innerHTML = ['Urlop', 'Odbiór', 'L4', 'Wolne', ''].map(v =>
+    '<button class="' + (planTyp === v ? 'on' : '') + '" onclick="planTyp=\'' + v + '\';renderWiecej()">' + (v || 'Usuń') + '</button>').join('');
+  const r = t.slice(0, 4);
+  document.getElementById('rok').textContent = r;
+  // urlop: z serwera + lokalne zmiany w bieżącym roku
+  let uzyty = 0; Object.keys(S.wolne).forEach(d => { if (d.slice(0, 4) === r && S.wolne[d].typ === 'Urlop' && dt(d) % 6 && !swieto(d)) uzyty++; });
+  if (!S.demo && S.poczatekOkna > r + '-01-01') uzyty = Math.max(uzyty, S.urlopUzyty);
+  const zostalo = (S.konf.urlopDni || 0) - uzyty;
+  document.getElementById('kUrlop').textContent = zostalo + ' dni';
+  document.getElementById('kUrlopS').textContent = 'zostało z ' + (S.konf.urlopDni || 0) + ' · wpisane ' + uzyty;
+  const teraz = new Date(), m0 = t.slice(0, 8) + '01';
+  let sp = 0, sn = 0; for (let d = m0; d <= t; d = plusDni(d, 1)) { sp += pracaDnia(d, teraz); sn += normaDnia(d); }
+  const km = document.getElementById('kMonth'); km.textContent = hm(sp - sn, true); km.className = 'v tnum ' + (sp - sn >= 0 ? 'pos' : 'neg');
+  document.getElementById('kMonthS').textContent = hm(sp) + ' z ' + hm(sn);
+  document.getElementById('ver').textContent = WERSJA;
+  document.getElementById('odlaczBtn').textContent = S.demo ? 'Wyjdź z podglądu' : 'Odłącz ten telefon';
+}
+function zapiszPlan() {
+  const od = document.getElementById('plOd').value, doD = document.getElementById('plDo').value;
+  if (!od || !doD) return toast('Wybierz daty');
+  if (od > doD) return toast('Data „od” jest po „do”');
+  let n = 0;
+  for (let d = od; d <= doD; d = plusDni(d, 1)) {
+    const w = dt(d); if (w === 0 || w === 6 || swieto(d)) continue;
+    const o = { typ: 'dzien', dzien: d, rodzaj: planTyp, opId: uid() }; stosujLokalnie(o); S.kolejka.push(o); n++;
+  }
+  zapisz(); render(); planujSync();
+  toast(planTyp ? (planTyp + ': ' + n + ' dni roboczych') : ('Usunięto wolne z ' + n + ' dni'));
+}
+let odlKlik = 0;
+function odlacz() {
+  if (S.demo) return wyjdzDemo();
+  if (Date.now() - odlKlik > 3000) { odlKlik = Date.now(); toast('Dotknij jeszcze raz, żeby odłączyć'); return; }
+  if (S.kolejka.length) { toast('Najpierw poczekaj na wysłanie wpisów'); return; }
+  S = pusty(); zapisz(); history.replaceState(null, '', location.pathname); render();
+}
+
+/* ---------- toast ---------- */
+let toastT = null;
+function toast(msg, b1, f1, b2, f2, ms) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  const B1 = document.getElementById('toastB1'), B2 = document.getElementById('toastB2');
+  B1.textContent = b1 || ''; B1.classList.toggle('hidden', !b1); B1.onclick = () => { el.classList.remove('on'); f1 && f1(); };
+  B2.textContent = b2 || ''; B2.classList.toggle('hidden', !b2); B2.onclick = () => { el.classList.remove('on'); f2 && f2(); };
+  el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms || 3500);
+}
+
+/* ---------- połączenie ---------- */
+function polacz(link) {
+  const h = (link.split('#')[1] || '');
+  const q = new URLSearchParams(h);
+  const k = q.get('k'), api = q.get('api');
+  if (!k || !api || !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) return false;
+  if (S.key !== k || S.api !== api) { const st = pusty(); st.key = k; st.api = api; S = st; zapisz(); }
+  return true;
+}
+function polaczZPola() {
+  if (polacz(document.getElementById('linkIn').value.trim())) { render(); sync(); }
+  else toast('To nie wygląda na link z arkusza');
+}
+
+/* ---------- tryb podglądu ---------- */
+function startDemo() {
+  S = pusty(); S.demo = true; S.konf = { imie: 'Marcel', norma: 480, saldoOd: plusDni(dzis(), -45), urlopDni: 26 };
+  S.poczatekOkna = S.konf.saldoOd; S.saldoBazowe = 1260; S.ostatnio = Date.now();
+  const t = dzis(), plan = [
+    [['06:40', '15:55', 20]], [['07:10', '12:30', 0], ['18:30', '20:40', 0, 'dojazd do hotelu, dalej nocleg']], [['06:50', '16:20', 30, 'zabiegi w …, powrót']],
+    [['09:00', '11:30', 0, 'home office – maile']], [['05:55', '17:05', 25]]
+  ];
+  let k = 0, ostRob = plusDni(t, -1);
+  while (dt(ostRob) % 6 === 0 || swieto(ostRob)) ostRob = plusDni(ostRob, -1);
+  for (let d = S.konf.saldoOd; d < t; d = plusDni(d, 1)) {
+    const w = dt(d); if (w === 0 || w === 6 || swieto(d)) continue;
+    k++;
+    if (d === ostRob) continue; // jeden dzień bez wpisu → pytanie
+    if (k === 7 || k === 8) { S.wolne[d] = { typ: 'Urlop' }; continue; }
+    if (k === 15) { S.wolne[d] = { typ: 'Odbiór' }; continue; }
+    plan[k % plan.length].forEach((x, i) => {
+      const id = 'demo' + d + i; S.sesje[id] = { id, dzien: d, start: d + ' ' + x[0], koniec: d + ' ' + x[1], przerwy: x[2], przerwaOd: '', notatka: x[3] || '' };
+    });
+  }
+  const n = new Date(), st = new Date(n.getTime() - (3 * 60 + 12) * 60000);
+  if (dStr(st) === t) S.sesje.demoTeraz = { id: 'demoTeraz', dzien: t, start: dtStr(st), koniec: '', przerwy: 15, przerwaOd: '', notatka: '' };
+  for (let i = 9; i < 40; i++) { const d = plusDni(t, i); if (dt(d) % 6 && !swieto(d) && i < 14) S.wolne[d] = { typ: 'Urlop' }; }
+  S.ostatnio = Date.now(); zapisz(); render();
+}
+function wyjdzDemo() { S = pusty(); zapisz(); render(); }
+
+/* ---------- start ---------- */
+if (location.hash.includes('k=')) { polacz(location.href); }
+if (!window.navigator.standalone && !matchMedia('(display-mode: standalone)').matches && /iPhone|iPad/.test(navigator.userAgent) && S.key) {
+  document.getElementById('installTip').classList.remove('hidden');
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
+if (S.key) sync();
+setInterval(() => { if (!document.hidden) { renderDzis(); if (S.kolejka.length && !syncTrwa) sync(); } }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });
+window.addEventListener('online', () => sync());
+</script>
+</body>
+</html>
